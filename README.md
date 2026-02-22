@@ -2,10 +2,12 @@
 
 Plataforma centralizada de gestión de reclamos para PYMEs. Prototipo 100% funcional sin backend — toda la persistencia se maneja con `localStorage`.
 
+**[Demo en vivo →](https://mlandaf.github.io/response360/)**
+
 ## Stack
 
 - **Vite** + **React 19** + **TypeScript**
-- **React Router v7** — enrutamiento SPA
+- **React Router v7** — enrutamiento SPA (`HashRouter` en producción para compatibilidad con GitHub Pages)
 - **Context + useReducer** — estado global (auth y casos)
 - **Tailwind CSS v4** — estilos utilitarios
 - **localStorage** — persistencia simulada
@@ -112,3 +114,19 @@ src/
 | `npm run build` | Build de producción |
 | `npm run preview` | Preview del build |
 | `npm run lint` | Lint con ESLint |
+
+## Deploy en GitHub Pages
+
+El deploy es automático vía **GitHub Actions** en cada push a `main`.
+
+Workflow: [.github/workflows/deploy.yml](.github/workflows/deploy.yml)
+
+### ¿Por qué HashRouter?
+
+GitHub Pages sirve archivos estáticos sin un servidor que maneje rutas SPA. Con `BrowserRouter`, al refrescar en `/dashboard` el servidor busca un archivo `dashboard/index.html` que no existe → 404. `HashRouter` pone las rutas después del `#` (ej. `/#/dashboard`), que el servidor ignora y siempre sirve `index.html`. Es la solución más simple y robusta para demos estáticas.
+
+### Pasos para habilitar
+
+1. Ve a **Settings → Pages** en el repo `mlandaf/response360`.
+2. En **Source**, selecciona **GitHub Actions**.
+3. Haz push a `main` — el workflow se encarga del build y deploy.

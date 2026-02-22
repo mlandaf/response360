@@ -1,4 +1,4 @@
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
+import { HashRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { AuthProvider } from './features/auth/AuthContext';
 import { CasesProvider } from './features/cases/CasesContext';
 import ProtectedRoute from './components/ProtectedRoute';
@@ -11,7 +11,7 @@ import SettingsPage from './features/settings/SettingsPage';
 
 function App() {
   return (
-    <BrowserRouter>
+    <HashRouter>
       <AuthProvider>
         <CasesProvider>
           <Routes>
@@ -32,7 +32,7 @@ function App() {
           </Routes>
         </CasesProvider>
       </AuthProvider>
-    </BrowserRouter>
+    </HashRouter>
   );
 }
 
