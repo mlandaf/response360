@@ -1,16 +1,18 @@
-import type { CaseStatus } from '../../../types';
-import { STATUSES } from '../../../types';
+import type { CaseStatus, Priority } from '../../../types';
+import { STATUSES, PRIORITIES } from '../../../types';
 
 interface CaseFiltersProps {
   statusFilter: CaseStatus | '';
   responsibleFilter: string;
   dateRange: string;
   search: string;
+  priorityFilter: Priority | '';
   responsibles: string[];
   onStatusChange: (v: CaseStatus | '') => void;
   onResponsibleChange: (v: string) => void;
   onDateRangeChange: (v: string) => void;
   onSearchChange: (v: string) => void;
+  onPriorityChange: (v: Priority | '') => void;
 }
 
 export default function CaseFilters({
@@ -18,15 +20,17 @@ export default function CaseFilters({
   responsibleFilter,
   dateRange,
   search,
+  priorityFilter,
   responsibles,
   onStatusChange,
   onResponsibleChange,
   onDateRangeChange,
   onSearchChange,
+  onPriorityChange,
 }: CaseFiltersProps) {
   return (
     <div className="bg-white rounded-lg border border-gray-200 p-4 mb-4">
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
         {/* Search */}
         <div className="lg:col-span-2">
           <input
@@ -48,6 +52,20 @@ export default function CaseFilters({
           {STATUSES.map((s) => (
             <option key={s} value={s}>
               {s}
+            </option>
+          ))}
+        </select>
+
+        {/* Priority */}
+        <select
+          value={priorityFilter}
+          onChange={(e) => onPriorityChange(e.target.value as Priority | '')}
+          className="px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none bg-white"
+        >
+          <option value="">Todas las prioridades</option>
+          {PRIORITIES.map((p) => (
+            <option key={p} value={p}>
+              {p}
             </option>
           ))}
         </select>

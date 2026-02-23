@@ -5,7 +5,7 @@ import {
   useEffect,
   type ReactNode,
 } from 'react';
-import type { Case, CaseStatus } from '../../types';
+import type { Case, CaseStatus, Channel, Message } from '../../types';
 import { caseService } from './caseService';
 
 interface CasesState {
@@ -51,8 +51,19 @@ interface CasesContextType {
     description: string;
     responsible: string | null;
   }) => Case;
+  createFromRRSS: (data: {
+    client: string;
+    channel: Channel;
+    description: string;
+  }) => Case;
+  createPresencial: (data: {
+    client: string;
+    description: string;
+  }) => Case;
   changeStatus: (id: string, status: CaseStatus, note?: string) => Case | undefined;
   assignResponsible: (id: string, responsible: string | null) => Case | undefined;
+  escalateCase: (id: string, responsible: string) => Case | undefined;
+  addMessage: (id: string, msg: Omit<Message, 'id' | 'timestamp'>) => void;
   getCaseById: (id: string) => Case | undefined;
   updateResponsibles: (list: string[]) => void;
 }
@@ -78,6 +89,21 @@ export function CasesProvider({ children }: { children: ReactNode }) {
     return newCase;
   };
 
+  const createFromRRSS: CasesContextType['createFromRRSS'] = (data) => {
+    const newCase = caseService.createFromRRSS(data);
+    dispatch({ type: 'ADD', newCase });
+    return newCase;
+  };
+
+  const createPresencial: CasesContextType['createPresencial'] = (data) => {
+    const newCase = caseService.createPresencial({
+      ...data,
+      responsibles: state.responsibles,
+    });
+    dispatch({ type: 'ADD', newCase });
+    return newCase;
+  };
+
   const changeStatus: CasesContextType['changeStatus'] = (id, status, note) => {
     const updated = caseService.updateStatus(id, status, note);
     if (updated) dispatch({ type: 'UPDATE', updated });
@@ -91,6 +117,17 @@ export function CasesProvider({ children }: { children: ReactNode }) {
     const updated = caseService.assignResponsible(id, responsible);
     if (updated) dispatch({ type: 'UPDATE', updated });
     return updated;
+  };
+
+  const escalateCase: CasesContextType['escalateCase'] = (id, responsible) => {
+    const updated = caseService.escalateCase(id, responsible);
+    if (updated) dispatch({ type: 'UPDATE', updated });
+    return updated;
+  };
+
+  const addMessage: CasesContextType['addMessage'] = (id, msg) => {
+    const updated = caseService.addMessage(id, msg);
+    if (updated) dispatch({ type: 'UPDATE', updated });
   };
 
   const getCaseById = (id: string) => state.cases.find((c) => c.id === id);
@@ -107,8 +144,12 @@ export function CasesProvider({ children }: { children: ReactNode }) {
         responsibles: state.responsibles,
         loaded: state.loaded,
         createCase,
+        createFromRRSS,
+        createPresencial,
         changeStatus,
         assignResponsible,
+        escalateCase,
+        addMessage,
         getCaseById,
         updateResponsibles,
       }}

@@ -1,21 +1,28 @@
 import { useState } from 'react';
-import { useParams, Link } from 'react-router-dom';
+import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useCases } from './CasesContext';
+import { generateAgentSummary } from '../bot/botService';
 import { STATUSES } from '../../types';
 import type { CaseStatus } from '../../types';
 import StatusBadge from '../../components/StatusBadge';
+import PriorityBadge from '../../components/PriorityBadge';
 import Toast from '../../components/Toast';
 import { formatDate, formatDateTime } from '../../utils/formatters';
 
 export default function CaseDetailPage() {
   const { id } = useParams<{ id: string }>();
-  const { getCaseById, changeStatus, assignResponsible, responsibles } =
+  const { getCaseById, changeStatus, assignResponsible, escalateCase, responsibles } =
     useCases();
+  const navigate = useNavigate();
 
   const [toast, setToast] = useState<string | null>(null);
   const [statusNote, setStatusNote] = useState('');
   const [showStatusModal, setShowStatusModal] = useState(false);
   const [targetStatus, setTargetStatus] = useState<CaseStatus | ''>('');
+
+  const [showEscalateModal, setShowEscalateModal] = useState(false);
+  const [escalateResponsible, setEscalateResponsible] = useState('');
+  const [escalateSummary, setEscalateSummary] = useState('');
 
   const caseData = getCaseById(id || '');
 
@@ -74,6 +81,20 @@ export default function CaseDetailPage() {
     setShowStatusModal(true);
   };
 
+  const handleOpenEscalate = () => {
+    const summary = generateAgentSummary(caseData);
+    setEscalateSummary(summary);
+    setEscalateResponsible(responsibles[0] ?? '');
+    setShowEscalateModal(true);
+  };
+
+  const handleConfirmEscalate = () => {
+    if (!escalateResponsible) return;
+    escalateCase(caseData.id, escalateResponsible);
+    setToast(`Caso derivado a agente: ${escalateResponsible}`);
+    setShowEscalateModal(false);
+  };
+
   return (
     <div className="max-w-4xl mx-auto">
       {toast && <Toast message={toast} onClose={() => setToast(null)} />}
@@ -119,6 +140,49 @@ export default function CaseDetailPage() {
         </div>
       )}
 
+      {/* Escalate modal */}
+      {showEscalateModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40">
+          <div className="bg-white rounded-xl shadow-xl p-6 w-full max-w-lg mx-4">
+            <h3 className="text-lg font-bold text-gray-900 mb-1">Derivar a agente</h3>
+            <p className="text-sm text-gray-500 mb-4">Resumen generado por IA para el agente:</p>
+            <pre className="text-xs bg-gray-50 border border-gray-200 rounded-lg p-3 whitespace-pre-wrap text-gray-700 max-h-48 overflow-y-auto mb-4">
+              {escalateSummary}
+            </pre>
+            <div className="mb-4">
+              <label className="block text-sm font-medium text-gray-700 mb-1">
+                Asignar a
+              </label>
+              <select
+                value={escalateResponsible}
+                onChange={(e) => setEscalateResponsible(e.target.value)}
+                className="w-full px-3 py-2 border border-gray-300 rounded-lg text-sm focus:ring-2 focus:ring-blue-500 outline-none bg-white"
+              >
+                {responsibles.map((r) => (
+                  <option key={r} value={r}>
+                    {r}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setShowEscalateModal(false)}
+                className="px-4 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-lg transition cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                onClick={handleConfirmEscalate}
+                className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-blue-700 transition cursor-pointer"
+              >
+                Confirmar derivación
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Breadcrumb */}
       <div className="mb-6">
         <Link
@@ -129,38 +193,97 @@ export default function CaseDetailPage() {
         </Link>
       </div>
 
+      {/* Escalated banner */}
+      {caseData.isEscalated && (
+        <div className="bg-purple-50 border border-purple-200 rounded-lg p-3 mb-4 flex items-center gap-2">
+          <span className="text-purple-600">👤</span>
+          <div className="flex-1">
+            <p className="text-sm font-medium text-purple-800">
+              Caso derivado a agente{caseData.responsible ? `: ${caseData.responsible}` : ''}
+            </p>
+          </div>
+          {caseData.aiSummary && (
+            <details className="text-xs text-purple-600 cursor-pointer">
+              <summary className="font-medium">Ver resumen IA</summary>
+              <pre className="mt-2 text-left whitespace-pre-wrap text-purple-700 bg-white border border-purple-200 rounded p-2 max-w-lg">
+                {caseData.aiSummary}
+              </pre>
+            </details>
+          )}
+        </div>
+      )}
+
       {/* Header */}
       <div className="bg-white rounded-lg border border-gray-200 p-6 mb-4">
         <div className="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-4">
           <div>
-            <div className="flex items-center gap-3 mb-2">
+            <div className="flex items-center gap-3 mb-2 flex-wrap">
               <h1 className="text-xl font-bold text-gray-900 font-mono">
                 {caseData.id}
               </h1>
               <StatusBadge status={caseData.status} />
+              <PriorityBadge priority={caseData.priority} />
+              {caseData.tipificacion && (
+                <span className="text-xs bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full border border-gray-200">
+                  🏷 {caseData.tipificacion}
+                </span>
+              )}
+              {caseData.source === 'rrss' && (
+                <span className="text-xs bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full border border-blue-200">
+                  🤖 RRSS Bot
+                </span>
+              )}
+              {caseData.source === 'presencial' && (
+                <span className="text-xs bg-green-100 text-green-700 px-2 py-0.5 rounded-full border border-green-200">
+                  👤 Presencial
+                </span>
+              )}
             </div>
             <h2 className="text-lg text-gray-800">{caseData.client}</h2>
           </div>
 
-          {caseData.status !== 'Cerrado' && (
-            <div className="flex gap-2">
-              {STATUSES.filter((s) => s !== caseData.status).map((s) => (
-                <button
-                  key={s}
-                  onClick={() => openStatusModal(s)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border ${
-                    s === 'En proceso'
-                      ? 'border-blue-300 text-blue-700 hover:bg-blue-50'
-                      : s === 'Cerrado'
-                      ? 'border-green-300 text-green-700 hover:bg-green-50'
-                      : 'border-amber-300 text-amber-700 hover:bg-amber-50'
-                  }`}
-                >
-                  → {s}
-                </button>
-              ))}
-            </div>
-          )}
+          <div className="flex flex-col gap-2 items-end">
+            {/* RRSS chat link */}
+            {caseData.source === 'rrss' && (
+              <button
+                onClick={() => navigate(`/chat/${caseData.id}`)}
+                className="text-sm bg-blue-50 border border-blue-300 text-blue-700 px-3 py-1.5 rounded-lg hover:bg-blue-100 transition font-medium cursor-pointer"
+              >
+                💬 Ver conversación →
+              </button>
+            )}
+
+            {/* Derive button for RRSS not yet escalated */}
+            {caseData.source === 'rrss' && !caseData.isEscalated && (
+              <button
+                onClick={handleOpenEscalate}
+                className="text-sm bg-purple-600 text-white px-3 py-1.5 rounded-lg hover:bg-purple-700 transition font-medium cursor-pointer"
+              >
+                Derivar a agente ↗
+              </button>
+            )}
+
+            {/* Status change buttons */}
+            {caseData.status !== 'Cerrado' && (
+              <div className="flex gap-2">
+                {STATUSES.filter((s) => s !== caseData.status).map((s) => (
+                  <button
+                    key={s}
+                    onClick={() => openStatusModal(s)}
+                    className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer border ${
+                      s === 'En proceso'
+                        ? 'border-blue-300 text-blue-700 hover:bg-blue-50'
+                        : s === 'Cerrado'
+                        ? 'border-green-300 text-green-700 hover:bg-green-50'
+                        : 'border-amber-300 text-amber-700 hover:bg-amber-50'
+                    }`}
+                  >
+                    → {s}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </div>
 

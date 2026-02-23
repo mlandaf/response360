@@ -2,8 +2,15 @@ import { useNavigate } from 'react-router-dom';
 import type { Case, CaseStatus } from '../../../types';
 import { STATUSES } from '../../../types';
 import StatusBadge from '../../../components/StatusBadge';
+import PriorityBadge from '../../../components/PriorityBadge';
 import { formatDate } from '../../../utils/formatters';
 import EmptyState from '../../../components/EmptyState';
+
+const SOURCE_ICONS: Record<string, string> = {
+  rrss: '🤖',
+  presencial: '👤',
+  manual: '',
+};
 
 interface CaseTableProps {
   cases: Case[];
@@ -39,6 +46,8 @@ export default function CaseTable({
               <th className="text-left py-3 px-4 font-medium text-gray-600">Cliente</th>
               <th className="text-left py-3 px-4 font-medium text-gray-600 hidden md:table-cell">Canal</th>
               <th className="text-left py-3 px-4 font-medium text-gray-600">Estado</th>
+              <th className="text-left py-3 px-4 font-medium text-gray-600 hidden lg:table-cell">Prioridad</th>
+              <th className="text-left py-3 px-4 font-medium text-gray-600 hidden xl:table-cell">Tipo</th>
               <th className="text-left py-3 px-4 font-medium text-gray-600 hidden lg:table-cell">Responsable</th>
               <th className="text-left py-3 px-4 font-medium text-gray-600 hidden sm:table-cell">Fecha</th>
               <th className="text-left py-3 px-4 font-medium text-gray-600">Acciones</th>
@@ -50,13 +59,32 @@ export default function CaseTable({
                 key={c.id}
                 className="hover:bg-gray-50 transition"
               >
-                <td className="py-3 px-4 font-mono text-xs text-blue-600">{c.id}</td>
+                <td className="py-3 px-4 font-mono text-xs text-blue-600 whitespace-nowrap">
+                  {SOURCE_ICONS[c.source] && (
+                    <span className="mr-1" title={c.source === 'rrss' ? 'RRSS Bot' : 'Presencial'}>
+                      {SOURCE_ICONS[c.source]}
+                    </span>
+                  )}
+                  {c.id}
+                </td>
                 <td className="py-3 px-4 font-medium text-gray-900 max-w-[180px] truncate">
                   {c.client}
                 </td>
                 <td className="py-3 px-4 text-gray-600 hidden md:table-cell">{c.channel}</td>
                 <td className="py-3 px-4">
                   <StatusBadge status={c.status} />
+                </td>
+                <td className="py-3 px-4 hidden lg:table-cell">
+                  <PriorityBadge priority={c.priority} />
+                </td>
+                <td className="py-3 px-4 hidden xl:table-cell">
+                  {c.tipificacion ? (
+                    <span className="text-xs text-gray-500 truncate block max-w-[140px]" title={c.tipificacion}>
+                      {c.tipificacion}
+                    </span>
+                  ) : (
+                    <span className="text-xs text-gray-300">—</span>
+                  )}
                 </td>
                 <td className="py-3 px-4 hidden lg:table-cell">
                   <select
@@ -85,6 +113,14 @@ export default function CaseTable({
                     >
                       Ver
                     </button>
+                    {c.source === 'rrss' && (
+                      <button
+                        onClick={() => navigate(`/chat/${c.id}`)}
+                        className="text-purple-600 hover:text-purple-800 text-xs font-medium px-2 py-1 rounded hover:bg-purple-50 transition cursor-pointer"
+                      >
+                        Chat
+                      </button>
+                    )}
                     {c.status !== 'Cerrado' && (
                       <select
                         value=""
@@ -96,7 +132,7 @@ export default function CaseTable({
                         }}
                         className="text-xs border border-gray-200 rounded px-1 py-1 bg-white cursor-pointer focus:ring-2 focus:ring-blue-500 outline-none"
                       >
-                        <option value="">Cambiar estado</option>
+                        <option value="">Estado</option>
                         {STATUSES.filter((s) => s !== c.status).map((s) => (
                           <option key={s} value={s}>
                             → {s}

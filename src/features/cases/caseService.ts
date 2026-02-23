@@ -1,6 +1,13 @@
-import type { Case, CaseStatus } from '../../types';
+import type { Case, CaseStatus, Channel, Message } from '../../types';
 import { generateSeedData } from '../../utils/seed';
 import { generateId } from '../../utils/formatters';
+import {
+  tipifyCase,
+  calculatePriority,
+  generateBotResponse,
+  generateAgentSummary,
+  autoAssign,
+} from '../bot/botService';
 
 const CASES_KEY = 'r360_cases';
 const SEQ_KEY = 'r360_seq';
@@ -10,7 +17,17 @@ function loadCases(): Case[] {
   const raw = localStorage.getItem(CASES_KEY);
   if (raw) {
     try {
-      return JSON.parse(raw) as Case[];
+      const parsed = JSON.parse(raw) as Case[];
+      // Migrate old cases that lack the new fields
+      return parsed.map((c) => ({
+        source: 'manual' as const,
+        tipificacion: null,
+        priority: null,
+        messages: [],
+        aiSummary: null,
+        isEscalated: false,
+        ...c,
+      }));
     } catch {
       return [];
     }
@@ -29,6 +46,10 @@ function getSeq(): number {
 
 function setSeq(n: number): void {
   localStorage.setItem(SEQ_KEY, String(n));
+}
+
+function newMsgId(): string {
+  return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
 export const caseService = {
@@ -63,6 +84,9 @@ export const caseService = {
     const seq = getSeq() + 1;
     setSeq(seq);
 
+    const tipificacion = tipifyCase(data.description);
+    const priority = calculatePriority(tipificacion, data.description);
+
     const newCase: Case = {
       id: generateId(seq),
       client: data.client,
@@ -74,6 +98,106 @@ export const caseService = {
       createdAt: new Date().toISOString(),
       closedAt: null,
       history: [],
+      source: 'manual',
+      tipificacion,
+      priority,
+      messages: [],
+      aiSummary: null,
+      isEscalated: false,
+    };
+
+    cases.unshift(newCase);
+    saveCases(cases);
+    return newCase;
+  },
+
+  createFromRRSS(data: {
+    client: string;
+    channel: Channel;
+    description: string;
+  }): Case {
+    const cases = loadCases();
+    const seq = getSeq() + 1;
+    setSeq(seq);
+
+    const id = generateId(seq);
+    const tipificacion = tipifyCase(data.description);
+    const priority = calculatePriority(tipificacion, data.description);
+    const now = new Date().toISOString();
+    const botTs = new Date(Date.now() + 2000).toISOString();
+
+    const messages: Message[] = [
+      {
+        id: newMsgId(),
+        sender: 'client',
+        senderName: data.client,
+        content: data.description,
+        timestamp: now,
+      },
+      {
+        id: newMsgId(),
+        sender: 'bot',
+        senderName: 'Bot Response360',
+        content: generateBotResponse(id, tipificacion, data.client, priority),
+        timestamp: botTs,
+      },
+    ];
+
+    const newCase: Case = {
+      id,
+      client: data.client,
+      channel: data.channel,
+      date: now.split('T')[0],
+      description: data.description,
+      responsible: null,
+      status: 'Pendiente',
+      createdAt: now,
+      closedAt: null,
+      history: [],
+      source: 'rrss',
+      tipificacion,
+      priority,
+      messages,
+      aiSummary: null,
+      isEscalated: false,
+    };
+
+    cases.unshift(newCase);
+    saveCases(cases);
+    return newCase;
+  },
+
+  createPresencial(data: {
+    client: string;
+    description: string;
+    responsibles: string[];
+  }): Case {
+    const cases = loadCases();
+    const seq = getSeq() + 1;
+    setSeq(seq);
+
+    const tipificacion = tipifyCase(data.description);
+    const priority = calculatePriority(tipificacion, data.description);
+    const responsible = autoAssign(data.responsibles, cases);
+    const now = new Date().toISOString();
+
+    const newCase: Case = {
+      id: generateId(seq),
+      client: data.client,
+      channel: 'Presencial',
+      date: now.split('T')[0],
+      description: data.description,
+      responsible,
+      status: 'Pendiente',
+      createdAt: now,
+      closedAt: null,
+      history: [],
+      source: 'presencial',
+      tipificacion,
+      priority,
+      messages: [],
+      aiSummary: null,
+      isEscalated: false,
     };
 
     cases.unshift(newCase);
@@ -122,6 +246,59 @@ export const caseService = {
     if (idx === -1) return undefined;
 
     cases[idx] = { ...cases[idx], responsible };
+    saveCases(cases);
+    return cases[idx];
+  },
+
+  escalateCase(id: string, responsible: string): Case | undefined {
+    const cases = loadCases();
+    const idx = cases.findIndex((c) => c.id === id);
+    if (idx === -1) return undefined;
+
+    const c = { ...cases[idx] };
+    const aiSummary = generateAgentSummary(c);
+    const now = new Date().toISOString();
+
+    c.isEscalated = true;
+    c.responsible = responsible;
+    c.aiSummary = aiSummary;
+    c.history = [
+      ...c.history,
+      {
+        timestamp: now,
+        user: 'Bot',
+        fromStatus: c.status,
+        toStatus: 'En proceso',
+        note: `Derivado a agente: ${responsible}. Resumen IA generado.`,
+      },
+    ];
+    if (c.status === 'Pendiente') {
+      c.status = 'En proceso';
+    }
+
+    cases[idx] = c;
+    saveCases(cases);
+    return c;
+  },
+
+  addMessage(
+    id: string,
+    msg: Omit<Message, 'id' | 'timestamp'>
+  ): Case | undefined {
+    const cases = loadCases();
+    const idx = cases.findIndex((c) => c.id === id);
+    if (idx === -1) return undefined;
+
+    const newMsg: Message = {
+      ...msg,
+      id: newMsgId(),
+      timestamp: new Date().toISOString(),
+    };
+
+    cases[idx] = {
+      ...cases[idx],
+      messages: [...cases[idx].messages, newMsg],
+    };
     saveCases(cases);
     return cases[idx];
   },

@@ -1,6 +1,7 @@
-import type { Case, CaseStatus, Channel } from '../types';
+import type { Case, CaseSource, CaseStatus, Channel } from '../types';
 import { generateId } from './formatters';
 import { DEFAULT_RESPONSIBLES } from '../types';
+import { tipifyCase, calculatePriority, generateBotResponse } from '../features/bot/botService';
 
 const CLIENTS = [
   'Distribuidora El Sol', 'Panadería La Esquina', 'Taller Mecánico Ruiz',
@@ -38,7 +39,13 @@ const DESCRIPTIONS = [
   'El servicio de postventa no responde a las solicitudes realizadas hace más de una semana.',
 ];
 
-const CHANNELS: Channel[] = ['WhatsApp', 'Instagram', 'Facebook', 'Email', 'Teléfono', 'Presencial', 'Web'];
+const RRSS_CLIENTS: Record<string, string[]> = {
+  Instagram: ['@maria_g', '@pedro_r', '@lucia92', '@tienda_sol', '@cafe_lima'],
+  Facebook: ['Carlos Mendoza', 'Rosa Huanca', 'Luis Torres', 'Ana Castillo', 'Diego Salazar'],
+  WhatsApp: ['+51 987 654 321', '+51 912 345 678', '+51 945 123 456', '+51 901 234 567'],
+};
+
+const ALL_CHANNELS: Channel[] = ['WhatsApp', 'Instagram', 'Facebook', 'Email', 'Teléfono', 'Presencial', 'Web'];
 const STATUSES: CaseStatus[] = ['Pendiente', 'En proceso', 'Cerrado'];
 
 function randomItem<T>(arr: T[]): T {
@@ -52,14 +59,34 @@ function randomDate(daysBack: number): string {
   return d.toISOString();
 }
 
+function getSource(channel: Channel): CaseSource {
+  if (['Instagram', 'Facebook', 'WhatsApp'].includes(channel)) return 'rrss';
+  if (channel === 'Presencial') return 'presencial';
+  return 'manual';
+}
+
+function getRrssClient(channel: Channel): string {
+  const options = RRSS_CLIENTS[channel as keyof typeof RRSS_CLIENTS];
+  if (options) return randomItem(options);
+  return randomItem(CLIENTS);
+}
+
 export function generateSeedData(count: number = 60): Case[] {
   const cases: Case[] = [];
 
   for (let i = 1; i <= count; i++) {
     const status = randomItem(STATUSES);
+    const channel = randomItem(ALL_CHANNELS);
+    const source = getSource(channel);
     const createdAt = randomDate(45);
     const responsible = Math.random() > 0.2 ? randomItem(DEFAULT_RESPONSIBLES) : null;
     const date = createdAt.split('T')[0];
+    const description = randomItem(DESCRIPTIONS);
+    const client = source === 'rrss' ? getRrssClient(channel) : randomItem(CLIENTS);
+    const id = generateId(i);
+
+    const tipificacion = tipifyCase(description);
+    const priority = calculatePriority(tipificacion, description);
 
     const history: Case['history'] = [];
 
@@ -86,12 +113,31 @@ export function generateSeedData(count: number = 60): Case[] {
       });
     }
 
+    const messages: Case['messages'] = [];
+    if (source === 'rrss') {
+      const botMsgTs = new Date(new Date(createdAt).getTime() + 60000).toISOString();
+      messages.push({
+        id: `msg-${i}-1`,
+        sender: 'client',
+        senderName: client,
+        content: description,
+        timestamp: createdAt,
+      });
+      messages.push({
+        id: `msg-${i}-2`,
+        sender: 'bot',
+        senderName: 'Bot Response360',
+        content: generateBotResponse(id, tipificacion, client, priority),
+        timestamp: botMsgTs,
+      });
+    }
+
     cases.push({
-      id: generateId(i),
-      client: randomItem(CLIENTS),
-      channel: randomItem(CHANNELS),
+      id,
+      client,
+      channel,
       date,
-      description: randomItem(DESCRIPTIONS),
+      description,
       responsible,
       status,
       createdAt,
@@ -99,6 +145,12 @@ export function generateSeedData(count: number = 60): Case[] {
         ? history[history.length - 1].timestamp
         : null,
       history,
+      source,
+      tipificacion,
+      priority,
+      messages,
+      aiSummary: null,
+      isEscalated: false,
     });
   }
 

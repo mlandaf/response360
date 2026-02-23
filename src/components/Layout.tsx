@@ -35,6 +35,12 @@ export default function Layout() {
               <NavLink to="/dashboard" className={linkClass}>
                 Panel
               </NavLink>
+              <NavLink to="/rrss" className={linkClass}>
+                🤖 Bot RRSS
+              </NavLink>
+              <NavLink to="/presencial" className={linkClass}>
+                👤 Presencial
+              </NavLink>
               <NavLink to="/new" className={linkClass}>
                 Nuevo Reclamo
               </NavLink>
@@ -60,6 +66,12 @@ export default function Layout() {
           <nav className="sm:hidden flex items-center gap-1 pb-3 overflow-x-auto">
             <NavLink to="/dashboard" className={linkClass}>
               Panel
+            </NavLink>
+            <NavLink to="/rrss" className={linkClass}>
+              Bot RRSS
+            </NavLink>
+            <NavLink to="/presencial" className={linkClass}>
+              Presencial
             </NavLink>
             <NavLink to="/new" className={linkClass}>
               Nuevo

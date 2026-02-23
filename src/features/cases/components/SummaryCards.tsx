@@ -13,10 +13,12 @@ export default function SummaryCards({ cases }: SummaryCardsProps) {
   };
 
   const channelCounts: Record<string, number> = {};
+  let highPriority = 0;
 
   for (const c of cases) {
     counts[c.status]++;
     channelCounts[c.channel] = (channelCounts[c.channel] || 0) + 1;
+    if (c.priority === 'Alta' && c.status !== 'Cerrado') highPriority++;
   }
 
   let topChannel: Channel | string = '—';
@@ -52,6 +54,12 @@ export default function SummaryCards({ cases }: SummaryCardsProps) {
       textColor: 'text-gray-700',
     },
     {
+      label: 'Alta prioridad',
+      value: highPriority,
+      color: 'border-red-400 bg-red-50',
+      textColor: 'text-red-700',
+    },
+    {
       label: 'Canal más frecuente',
       value: topChannel,
       color: 'border-purple-400 bg-purple-50',
@@ -60,7 +68,7 @@ export default function SummaryCards({ cases }: SummaryCardsProps) {
   ];
 
   return (
-    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-6">
+    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 mb-6">
       {cards.map((card) => (
         <div
           key={card.label}

@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useCases } from './CasesContext';
-import type { CaseStatus } from '../../types';
+import type { CaseStatus, Priority } from '../../types';
 import SummaryCards from './components/SummaryCards';
 import CaseFilters from './components/CaseFilters';
 import CaseTable from './components/CaseTable';
@@ -15,6 +15,7 @@ export default function DashboardPage() {
   const [responsibleFilter, setResponsibleFilter] = useState('');
   const [dateRange, setDateRange] = useState('all');
   const [search, setSearch] = useState('');
+  const [priorityFilter, setPriorityFilter] = useState<Priority | ''>('');
   const [toast, setToast] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
@@ -22,15 +23,14 @@ export default function DashboardPage() {
     const searchLower = search.toLowerCase();
 
     return cases.filter((c) => {
-      // Status filter
       if (statusFilter && c.status !== statusFilter) return false;
 
-      // Responsible filter
       if (responsibleFilter === '__none__' && c.responsible !== null) return false;
       if (responsibleFilter && responsibleFilter !== '__none__' && c.responsible !== responsibleFilter)
         return false;
 
-      // Date range filter
+      if (priorityFilter && c.priority !== priorityFilter) return false;
+
       if (dateRange !== 'all') {
         const caseDate = new Date(c.date);
         if (dateRange === 'today') {
@@ -43,7 +43,6 @@ export default function DashboardPage() {
         }
       }
 
-      // Search
       if (searchLower) {
         const haystack =
           `${c.id} ${c.client} ${c.description}`.toLowerCase();
@@ -52,7 +51,7 @@ export default function DashboardPage() {
 
       return true;
     });
-  }, [cases, statusFilter, responsibleFilter, dateRange, search]);
+  }, [cases, statusFilter, responsibleFilter, dateRange, search, priorityFilter]);
 
   const handleChangeStatus = useCallback(
     (id: string, status: CaseStatus) => {
@@ -107,11 +106,13 @@ export default function DashboardPage() {
         responsibleFilter={responsibleFilter}
         dateRange={dateRange}
         search={search}
+        priorityFilter={priorityFilter}
         responsibles={responsibles}
         onStatusChange={setStatusFilter}
         onResponsibleChange={setResponsibleFilter}
         onDateRangeChange={setDateRange}
         onSearchChange={setSearch}
+        onPriorityChange={setPriorityFilter}
       />
 
       <p className="text-xs text-gray-500 mb-2">

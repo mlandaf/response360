@@ -9,6 +9,27 @@ export type Channel =
   | 'Presencial'
   | 'Web';
 
+export type Tipificacion =
+  | 'Producto defectuoso'
+  | 'Demora en entrega'
+  | 'Cobro incorrecto'
+  | 'Mala atención'
+  | 'Servicio no prestado'
+  | 'Información incorrecta'
+  | 'Otro';
+
+export type Priority = 'Alta' | 'Media' | 'Baja';
+
+export type CaseSource = 'rrss' | 'presencial' | 'manual';
+
+export interface Message {
+  id: string;
+  sender: 'client' | 'bot' | 'agent';
+  senderName: string;
+  content: string;
+  timestamp: string;
+}
+
 export interface HistoryEvent {
   timestamp: string;
   user: string;
@@ -28,6 +49,12 @@ export interface Case {
   createdAt: string;
   closedAt: string | null;
   history: HistoryEvent[];
+  source: CaseSource;
+  tipificacion: Tipificacion | null;
+  priority: Priority | null;
+  messages: Message[];
+  aiSummary: string | null;
+  isEscalated: boolean;
 }
 
 export interface UserSession {
@@ -45,6 +72,20 @@ export const CHANNELS: Channel[] = [
   'Web',
 ];
 
+export const RRSS_CHANNELS: Channel[] = ['Instagram', 'Facebook', 'WhatsApp'];
+
 export const STATUSES: CaseStatus[] = ['Pendiente', 'En proceso', 'Cerrado'];
+
+export const TIPIFICACIONES: Tipificacion[] = [
+  'Producto defectuoso',
+  'Demora en entrega',
+  'Cobro incorrecto',
+  'Mala atención',
+  'Servicio no prestado',
+  'Información incorrecta',
+  'Otro',
+];
+
+export const PRIORITIES: Priority[] = ['Alta', 'Media', 'Baja'];
 
 export const DEFAULT_RESPONSIBLES = ['María', 'José', 'Carla', 'Diego'];
