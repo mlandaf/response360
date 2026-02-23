@@ -17,17 +17,20 @@ function loadCases(): Case[] {
   const raw = localStorage.getItem(CASES_KEY);
   if (raw) {
     try {
-      const parsed = JSON.parse(raw) as Case[];
-      // Migrate old cases that lack the new fields
-      return parsed.map((c) => ({
-        source: 'manual' as const,
-        tipificacion: null,
-        priority: null,
-        messages: [],
-        aiSummary: null,
-        isEscalated: false,
-        ...c,
-      }));
+      // Use unknown[] so TypeScript allows nullish-coalescing for legacy fields
+      const parsed = JSON.parse(raw) as unknown[];
+      return parsed.map((c): Case => {
+        const r = c as Record<string, unknown>;
+        return {
+          ...(r as unknown as Case),
+          source: (r.source as Case['source']) ?? 'manual',
+          tipificacion: (r.tipificacion as Case['tipificacion']) ?? null,
+          priority: (r.priority as Case['priority']) ?? null,
+          messages: (r.messages as Case['messages']) ?? [],
+          aiSummary: (r.aiSummary as Case['aiSummary']) ?? null,
+          isEscalated: (r.isEscalated as boolean) ?? false,
+        };
+      });
     } catch {
       return [];
     }

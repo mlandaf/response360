@@ -3,7 +3,6 @@ import { useNavigate } from 'react-router-dom';
 import { useCases } from './CasesContext';
 import { tipifyCase, calculatePriority, autoAssign } from '../bot/botService';
 import PriorityBadge from '../../components/PriorityBadge';
-import Toast from '../../components/Toast';
 import type { Tipificacion, Priority } from '../../types';
 
 interface FormErrors {
